@@ -20,6 +20,7 @@
 - [Prerequisites](#prerequisites)
 - [Step-by-Step Installation & Local Setup](#step-by-step-installation--local-setup)
 - [Configuration Reference](#configuration-reference)
+- [Agent Access & Credentials Setup](#agent-access--credentials-setup)
 - [Running Without Any API Key (Offline Demo)](#running-without-any-api-key-offline-demo)
 - [Python Library Usage](#python-library-usage)
 - [Running the FastAPI Server & Database Migrations](#running-the-fastapi-server--database-migrations)
@@ -294,18 +295,79 @@ All settings use the `AGENTFLOW_` prefix via `pydantic-settings` ([settings.py](
 | `AGENTFLOW_LOG_FORMAT` | `json` | `json` or `console` |
 | `AGENTFLOW_LANGSMITH_ENABLED` | `false` | Enable optional LangSmith tracing |
 | `AGENTFLOW_LANGSMITH_API_KEY` | *(unset)* | Optional LangSmith API key |
+| `AGENTFLOW_GMAIL_ADDRESS` | *(unset)* | Gmail sender email for `GmailAgent` (`dry_run` if unset) |
+| `AGENTFLOW_GMAIL_APP_PASSWORD` | *(unset)* | 16-char Google App Password for Gmail SMTP |
+| `AGENTFLOW_GMAIL_SMTP_HOST` | `smtp.gmail.com` | SMTP server host |
+| `AGENTFLOW_GMAIL_SMTP_PORT` | `465` | SMTP SSL port |
+| `AGENTFLOW_WHATSAPP_TOKEN` | *(unset)* | Meta WhatsApp Cloud API Bearer token (`dry_run` if unset) |
+| `AGENTFLOW_WHATSAPP_PHONE_ID` | *(unset)* | Meta WhatsApp Business Phone Number ID |
 
-> Provider keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OLLAMA_BASE_URL`) are read from environment variables directly and are never logged or persisted in memory.
+> Provider keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OLLAMA_BASE_URL`) and channel credentials (`AGENTFLOW_GMAIL_APP_PASSWORD`, `AGENTFLOW_WHATSAPP_TOKEN`) are read from environment variables and are never hardcoded, logged, or saved in memory.
+
+---
+
+## Agent Access & Credentials Setup
+
+Each agent in AgentFlow needs specific environment variables or tool backends to access live external services. Without them, offline tests and `dry_run` modes still work safely.
+
+### 1. LLM Access (Required for All Agents)
+`PlannerAgent`, `ResearcherAgent`, `DeveloperAgent`, `ReviewerAgent`, `GmailAgent`, `WhatsAppAgent`, and `AutomationDispatcherAgent` all share the configured LangChain model:
+
+```bash
+pip install -e ".[providers]"
+```
+
+Set one provider in `.env`:
+- **OpenAI**: `AGENTFLOW_MODEL_PROVIDER=openai`, `AGENTFLOW_MODEL_NAME=gpt-4o-mini`, `OPENAI_API_KEY=sk-...`
+- **Anthropic**: `AGENTFLOW_MODEL_PROVIDER=anthropic`, `AGENTFLOW_MODEL_NAME=claude-3-5-sonnet-latest`, `ANTHROPIC_API_KEY=sk-ant-...`
+- **Local Ollama**: `AGENTFLOW_MODEL_PROVIDER=ollama`, `AGENTFLOW_MODEL_NAME=llama3.1`, `OLLAMA_BASE_URL=http://localhost:11434`
+
+### 2. Gmail Agent Access (`GmailAgent` / `gmail_send`)
+1. Turn on **2-Step Verification** in your Google Account security settings.
+2. Generate a **16-character App Password** at `https://myaccount.google.com/apppasswords`.
+3. Add these to `.env`:
+   ```env
+   AGENTFLOW_GMAIL_ADDRESS=yourname@gmail.com
+   AGENTFLOW_GMAIL_APP_PASSWORD=xxxx xxxx xxxx xxxx
+   AGENTFLOW_GMAIL_SMTP_HOST=smtp.gmail.com
+   AGENTFLOW_GMAIL_SMTP_PORT=465
+   ```
+4. Even with credentials set, `GmailTool` (`requires_approval=True`) pauses inside the Communication Subgraph for human approval before sending.
+
+### 3. WhatsApp Agent Access (`WhatsAppAgent` / `whatsapp_send`)
+1. Create an app on `https://developers.facebook.com/` and enable the **WhatsApp** product.
+2. In **WhatsApp > API Setup**, copy your **Phone Number ID** and generate an **Access Token** (use a permanent System User token in production).
+3. Add these to `.env`:
+   ```env
+   AGENTFLOW_WHATSAPP_TOKEN=EAA...
+   AGENTFLOW_WHATSAPP_PHONE_ID=123456789012345
+   ```
+4. Like Gmail, `WhatsAppTool` (`requires_approval=True`) requires human approval in the subgraph before sending live messages.
+
+### 4. Researcher Web Search Access (`ResearcherAgent` / `web_search`)
+By default, `WebSearchTool` uses `NullSearchBackend` so it never fabricates search results. To give `ResearcherAgent` live search access, pass a custom `SearchBackend` implementation (e.g., Tavily, Serper, or internal search API):
+
+```python
+from agentflow.tools import WebSearchTool
+
+framework.register_tool(WebSearchTool(backend=YourLiveSearchBackend()), overwrite=True)
+```
+
+### 5. Developer & File Access (`DeveloperAgent` / `FileReaderTool` / `PythonAnalysisTool`)
+- `FileReaderTool` only reads files inside its configured `allowed_root` directory (path traversal outside root is blocked).
+- `PythonAnalysisTool` runs static AST inspection only (`AGENTFLOW_ALLOW_CODE_EXECUTION=false` by default).
+- `AGENTFLOW_REQUIRE_APPROVAL_FOR_CODE_EXECUTION=true` ensures code proposals pause for human review before downstream actions.
 
 ---
 
 ## Running Without Any API Key (Offline Demo)
 
-You can run both example scripts immediately after installation—they automatically use a deterministic local model if `OPENAI_API_KEY` is not set:
+You can run all three example scripts immediately after installation—they automatically use a deterministic local model and dry-run channel adapters if no API keys are set:
 
 ```bash
 python examples/quickstart.py
 python examples/custom_agent_and_tool.py
+python examples/communication_subgraph.py
 ```
 
 ---
