@@ -16,11 +16,18 @@ from agentflow.orchestration.state import (
     WorkflowRunResult,
     create_initial_state,
 )
+from agentflow.orchestration.subgraphs import (
+    CommunicationSubgraphNodes,
+    CommunicationSubgraphState,
+    build_communication_subgraph,
+)
 
 __all__ = [
     "AgentFlow",
     "AgentState",
     "ApprovalStatus",
+    "CommunicationSubgraphNodes",
+    "CommunicationSubgraphState",
     "EventCallback",
     "ExecutionEngine",
     "ExecutionStatus",
@@ -29,6 +36,7 @@ __all__ = [
     "RedisTaskLock",
     "TaskLock",
     "WorkflowRunResult",
+    "build_communication_subgraph",
     "build_orchestration_graph",
     "create_initial_state",
 ]

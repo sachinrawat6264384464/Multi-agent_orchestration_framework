@@ -192,3 +192,66 @@ class ReviewResult(BaseModel):
         if self.approved and self.requires_revision:
             raise ValueError("ReviewResult cannot be both approved and require revision")
         return self
+
+
+class ChannelType(StrEnum):
+    """Supported automated communication channels."""
+
+    GMAIL = "gmail"
+    WHATSAPP = "whatsapp"
+
+
+class EmailDraft(BaseModel):
+    """Structured email draft prepared by `GmailAgent`."""
+
+    to: list[str] = Field(min_length=1)
+    cc: list[str] = Field(default_factory=list)
+    subject: str = Field(min_length=1, max_length=256)
+    body: str = Field(min_length=1, max_length=32_000)
+    rationale: str = ""
+
+
+class GmailAgentReport(BaseModel):
+    """Structured output returned by `GmailAgent` before approved dispatch."""
+
+    subtask_id: str = Field(default="gmail")
+    drafts: list[EmailDraft] = Field(default_factory=list)
+    summary: str = Field(min_length=1)
+    requires_approval: bool = True
+
+
+class WhatsAppDraft(BaseModel):
+    """Structured WhatsApp message draft prepared by `WhatsAppAgent`."""
+
+    to_phone: str = Field(min_length=5, max_length=32)
+    message: str = Field(min_length=1, max_length=4096)
+    template_name: str | None = Field(default=None, max_length=128)
+    rationale: str = ""
+
+
+class WhatsAppAgentReport(BaseModel):
+    """Structured output returned by `WhatsAppAgent` before approved dispatch."""
+
+    subtask_id: str = Field(default="whatsapp")
+    drafts: list[WhatsAppDraft] = Field(default_factory=list)
+    summary: str = Field(min_length=1)
+    requires_approval: bool = True
+
+
+class DispatchRoute(BaseModel):
+    """Single channel routing directive produced by `AutomationDispatcherAgent`."""
+
+    channel: ChannelType
+    target: str = Field(min_length=1)
+    instruction: str = Field(min_length=1)
+    priority: Priority = Priority.MEDIUM
+    requires_approval: bool = True
+
+
+class DispatcherPlan(BaseModel):
+    """Multi-channel routing plan produced by `AutomationDispatcherAgent`."""
+
+    subtask_id: str = Field(default="dispatcher")
+    routes: list[DispatchRoute] = Field(min_length=1)
+    parallel_dispatch: bool = True
+    summary: str = Field(min_length=1)

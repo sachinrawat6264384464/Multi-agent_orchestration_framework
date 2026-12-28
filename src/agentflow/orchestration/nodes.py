@@ -109,7 +109,10 @@ class OrchestrationNodes:
             }
 
         if isinstance(planner, PlannerAgent):
-            worker_names = [k for k in self._agents if k != "planner"]
+            worker_names = [
+                *[k for k in self._agents if k != "planner"],
+                "communication_automation",
+            ]
             planner.set_available_agents(worker_names)
 
         wf_uuid = UUID(state["workflow_id"])
@@ -151,7 +154,7 @@ class OrchestrationNodes:
                 "execution_history": [build_transition_record("plan", status="error")],
             }
 
-        plan_dict = plan_result.model_dump()
+        plan_dict = plan_result.model_dump(mode="json")
         subtasks = list(plan_dict.get("subtasks", []))
         return {
             "execution_plan": plan_dict,
@@ -179,10 +182,11 @@ class OrchestrationNodes:
             }
         try:
             plan = ExecutionPlan.model_validate(raw_plan)
+            allowed_targets = set(self._agents.keys()) | {"communication_automation"}
             unknown = [
                 st.assigned_agent
                 for st in plan.subtasks
-                if st.assigned_agent not in self._agents
+                if st.assigned_agent not in allowed_targets
             ]
             if unknown:
                 raise InvalidPlanError(
@@ -195,8 +199,8 @@ class OrchestrationNodes:
             }
 
         return {
-            "execution_plan": plan.model_dump(),
-            "subtasks": [st.model_dump() for st in plan.subtasks],
+            "execution_plan": plan.model_dump(mode="json"),
+            "subtasks": [st.model_dump(mode="json") for st in plan.subtasks],
             "error_details": None,
             "execution_history": [
                 build_transition_record(

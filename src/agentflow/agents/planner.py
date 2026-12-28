@@ -43,7 +43,15 @@ class PlannerAgent(BaseAgent):
     def __init__(
         self,
         *,
-        available_agents: Iterable[str] = ("researcher", "developer", "reviewer"),
+        available_agents: Iterable[str] = (
+            "researcher",
+            "developer",
+            "reviewer",
+            "gmail",
+            "whatsapp",
+            "dispatcher",
+            "communication_automation",
+        ),
         **kwargs: object,
     ) -> None:
         super().__init__(**kwargs)  # type: ignore[arg-type]

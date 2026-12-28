@@ -49,11 +49,12 @@ AgentFlow combines a typed LangGraph orchestration engine, specialized agents, P
 
 ## Key Features
 
-- **4 Specialized Agents + Extensible Base**:
+- **4 Core Specialized Agents + 3 Communication Automation Agents + Extensible Base**:
   - `PlannerAgent`: Intent analysis, task decomposition, dependency DAG validation, priority assignment.
   - `ResearcherAgent`: Tool-assisted retrieval, document analysis, evidence-grounded reports (no fabricated citations).
   - `DeveloperAgent`: Architecture analysis, implementation planning, code generation with explicit approval gates (never auto-executes generated code).
   - `ReviewerAgent`: Configurable `EvaluationCriteria`, scoring, issue detection, and revision/approval decisions.
+  - `GmailAgent`, `WhatsAppAgent`, and `AutomationDispatcherAgent`: Automated multi-channel routing, parallel drafting, human approval gate, and pluggable delivery inside a dedicated LangGraph Subgraph (`build_communication_subgraph`).
 - **LangGraph Orchestration Engine**: Typed `AgentState` with parallel-safe reducers, dependency-wave `Send` fan-out, conditional routing, review loops, bounded failure recovery, and human-in-the-loop `interrupt` / `Command(resume=...)`.
 - **PostgreSQL Persistence & Checkpointing**: Async SQLAlchemy 2.0, Alembic migrations, repository layer, and `DatabaseCheckpointer` implementing LangGraph `BaseCheckpointSaver`.
 - **Layered Memory Architecture**: Short-term workflow context, long-term reusable knowledge, agent-namespaced memory (`planner_memory`, `researcher_memory`, `developer_memory`, `reviewer_memory`), and approved shared memory with automatic secret redaction.
@@ -118,6 +119,29 @@ flowchart TD
     W -- "Rejected" --> Z
     R -- "Retryable" --> C
     R -- "Exhausted" --> Z
+```
+
+### Communication Automation Subgraph (Gmail + WhatsApp + Dispatcher)
+
+Subtasks assigned to `"dispatcher"` or `"communication_automation"` are routed automatically by the parent `StateGraph` into a nested LangGraph Subgraph ([subgraphs.py](file:///d:/Multi-agent_orchestration/src/agentflow/orchestration/subgraphs.py)):
+
+```mermaid
+flowchart TD
+    S["START"] --> DA["dispatch_analyze (AutomationDispatcherAgent)"]
+    DA -- "Parallel Send" --> PG["prepare_gmail (GmailAgent)"]
+    DA -- "Parallel Send" --> PW["prepare_whatsapp (WhatsAppAgent)"]
+    PG --> AG["aggregate_drafts"]
+    PW --> AG
+    AG -- "Drafts Ready" --> AP["approve_dispatch (Human Interrupt)"]
+    AP -- "Approved" --> SC["send_channels (gmail_send + whatsapp_send)"]
+    AP -- "Rejected" --> FC["finalize_communication"]
+    SC --> FC --> E["END"]
+```
+
+Try the offline communication subgraph example directly:
+
+```bash
+python examples/communication_subgraph.py
 ```
 
 ---

@@ -20,7 +20,11 @@ def route_after_validate_plan(state: AgentState) -> str:
 
 
 def fan_out_delegate_tasks(state: AgentState) -> list[Send] | str:
-    """Fan out ready subtasks in parallel using LangGraph `Send`."""
+    """Fan out ready subtasks in parallel using LangGraph `Send`.
+
+    Routes `dispatcher` / `communication_automation` subtasks to the nested
+    `communication_subgraph`, and all other subtasks to `execute_agents`.
+    """
     pending = state.get("pending_subtasks") or []
     if not pending:
         return "collect_results"
@@ -29,16 +33,22 @@ def fan_out_delegate_tasks(state: AgentState) -> list[Send] | str:
     dispatches: list[Send] = []
     for sid in pending:
         subtask = subtask_map.get(sid)
-        if subtask is not None:
-            dispatches.append(
-                Send(
-                    "execute_agents",
-                    {
-                        **state,
-                        "current_subtask": subtask,
-                    },
-                )
+        if subtask is None:
+            continue
+        target_node = (
+            "communication_subgraph"
+            if str(subtask.get("assigned_agent")) in {"dispatcher", "communication_automation"}
+            else "execute_agents"
+        )
+        dispatches.append(
+            Send(
+                target_node,
+                {
+                    **state,
+                    "current_subtask": subtask,
+                },
             )
+        )
     return dispatches or "collect_results"
 
 

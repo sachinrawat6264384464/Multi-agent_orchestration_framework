@@ -31,6 +31,7 @@ def build_orchestration_graph(
     *,
     settings: AgentFlowSettings,
     checkpointer: BaseCheckpointSaver[Any] | None = None,
+    communication_subgraph: CompiledStateGraph[Any, Any, Any, Any] | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     """Build and compile the multi-agent LangGraph `StateGraph`."""
     builder: StateGraph[AgentState] = StateGraph(AgentState)
@@ -42,6 +43,8 @@ def build_orchestration_graph(
     builder.add_node("select_agents", nodes.select_agents)
     builder.add_node("delegate_tasks", nodes.delegate_tasks)
     builder.add_node("execute_agents", nodes.execute_agents)
+    if communication_subgraph is not None:
+        builder.add_node("communication_subgraph", communication_subgraph)
     builder.add_node("collect_results", nodes.collect_results)
     builder.add_node("review_results", nodes.review_results)
     builder.add_node("wait_for_human", nodes.wait_for_human)
@@ -64,13 +67,20 @@ def build_orchestration_graph(
 
     builder.add_edge("select_agents", "delegate_tasks")
 
+    delegate_targets = (
+        ["execute_agents", "communication_subgraph", "collect_results"]
+        if communication_subgraph is not None
+        else ["execute_agents", "collect_results"]
+    )
     builder.add_conditional_edges(
         "delegate_tasks",
         fan_out_delegate_tasks,
-        ["execute_agents", "collect_results"],
+        delegate_targets,
     )
 
     builder.add_edge("execute_agents", "collect_results")
+    if communication_subgraph is not None:
+        builder.add_edge("communication_subgraph", "collect_results")
 
     builder.add_conditional_edges(
         "collect_results",

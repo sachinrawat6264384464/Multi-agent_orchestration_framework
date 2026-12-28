@@ -9,12 +9,15 @@ from langgraph.types import Command
 from pydantic import SecretStr
 
 from agentflow.agents import (
+    AutomationDispatcherAgent,
     BaseAgent,
     DeveloperAgent,
     EvaluationCriteria,
+    GmailAgent,
     PlannerAgent,
     ResearcherAgent,
     ReviewerAgent,
+    WhatsAppAgent,
 )
 from agentflow.config import AgentFlowSettings, get_settings
 from agentflow.integrations import configure_langsmith, create_chat_model_from_settings
@@ -29,14 +32,17 @@ from agentflow.orchestration.state import (
     WorkflowRunResult,
     create_initial_state,
 )
+from agentflow.orchestration.subgraphs import build_communication_subgraph
 from agentflow.tools import (
     BaseTool,
     CalculatorTool,
     DocumentReaderTool,
     FileReaderTool,
+    GmailTool,
     PythonAnalysisTool,
     ToolRegistry,
     WebSearchTool,
+    WhatsAppTool,
 )
 
 if TYPE_CHECKING:
@@ -105,6 +111,11 @@ class AgentFlow:
             settings=self.settings,
             event_callback=self._event_callback,
         )
+        self.communication_subgraph = build_communication_subgraph(
+            agents=self._agents,
+            tool_registry=self.tool_registry,
+            settings=self.settings,
+        )
         self._graph = (
             custom_graph
             if custom_graph is not None
@@ -112,6 +123,7 @@ class AgentFlow:
                 self._nodes,
                 settings=self.settings,
                 checkpointer=self._checkpointer,
+                communication_subgraph=self.communication_subgraph,
             )
         )
 
@@ -124,6 +136,8 @@ class AgentFlow:
         registry.register(
             PythonAnalysisTool(allow_execution=self.settings.allow_code_execution)
         )
+        registry.register(GmailTool())
+        registry.register(WhatsAppTool())
         return registry
 
     def _default_agents(
@@ -136,6 +150,9 @@ class AgentFlow:
                 require_approval_by_default=self.settings.require_approval_for_code_execution
             ),
             "reviewer": ReviewerAgent(criteria=evaluation_criteria),
+            "gmail": GmailAgent(),
+            "whatsapp": WhatsAppAgent(),
+            "dispatcher": AutomationDispatcherAgent(),
         }
 
     def _ensure_model(self) -> BaseChatModel:

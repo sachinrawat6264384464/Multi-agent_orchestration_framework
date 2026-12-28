@@ -7,6 +7,14 @@ from agentflow.tools.builtins.document_reader import (
     DocumentReaderTool,
 )
 from agentflow.tools.builtins.file_reader import FileReaderInput, FileReaderOutput, FileReaderTool
+from agentflow.tools.builtins.gmail import (
+    DryRunGmailBackend,
+    GmailBackend,
+    GmailSendInput,
+    GmailSendOutput,
+    GmailTool,
+    SMTPGmailBackend,
+)
 from agentflow.tools.builtins.python_analysis import (
     PythonAnalysisInput,
     PythonAnalysisOutput,
@@ -21,6 +29,14 @@ from agentflow.tools.builtins.web_search import (
     WebSearchOutput,
     WebSearchTool,
 )
+from agentflow.tools.builtins.whatsapp import (
+    DryRunWhatsAppBackend,
+    WhatsAppBackend,
+    WhatsAppCloudBackend,
+    WhatsAppSendInput,
+    WhatsAppSendOutput,
+    WhatsAppTool,
+)
 
 __all__ = [
     "CalculatorInput",
@@ -29,17 +45,29 @@ __all__ = [
     "DocumentReaderInput",
     "DocumentReaderOutput",
     "DocumentReaderTool",
+    "DryRunGmailBackend",
+    "DryRunWhatsAppBackend",
     "FileReaderInput",
     "FileReaderOutput",
     "FileReaderTool",
+    "GmailBackend",
+    "GmailSendInput",
+    "GmailSendOutput",
+    "GmailTool",
     "NullSearchBackend",
     "PythonAnalysisInput",
     "PythonAnalysisOutput",
     "PythonAnalysisTool",
+    "SMTPGmailBackend",
     "SearchBackend",
     "SearchHit",
     "StaticSearchBackend",
     "WebSearchInput",
     "WebSearchOutput",
     "WebSearchTool",
+    "WhatsAppBackend",
+    "WhatsAppCloudBackend",
+    "WhatsAppSendInput",
+    "WhatsAppSendOutput",
+    "WhatsAppTool",
 ]

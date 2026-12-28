@@ -29,6 +29,9 @@ class AgentRole(StrEnum):
     RESEARCHER = "researcher"
     DEVELOPER = "developer"
     REVIEWER = "reviewer"
+    GMAIL = "gmail"
+    WHATSAPP = "whatsapp"
+    DISPATCHER = "dispatcher"
     CUSTOM = "custom"
 
 
